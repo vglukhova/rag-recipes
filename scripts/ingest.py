@@ -1,0 +1,61 @@
+"""Ingestion: data/raw/datasets.json -> data/processed/documents.jsonl."""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from app.config import DOCUMENTS_JSONL, RAW_DATASETS
+
+
+def clean_text(text: str) -> str:
+    """Нормализация переносов строк и пробелов."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.split("\n")]
+    text = "\n".join(lines)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def load_datasets(path: Path) -> list[dict]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data["datasets"]
+
+
+def ingest_item(item: dict, source_file: str) -> dict:
+    return {
+        "doc_id": str(item["id"]),
+        "name": item["name"].strip(),
+        "text": clean_text(item["text"]),
+        "ingredients": item.get("ingredients", ""),
+        "url": item.get("url", ""),
+        "source_file": source_file,
+    }
+
+
+def run(input_path: Path = RAW_DATASETS, output_path: Path = DOCUMENTS_JSONL) -> int:
+    if not input_path.exists():
+        raise FileNotFoundError(
+            f"Не найден файл: {input_path}. "
+            "Сначала выполните: uv run python scripts/prepare_datasets.py"
+        )
+
+    source_file = str(input_path.relative_to(ROOT))
+    documents = [ingest_item(item, source_file) for item in load_datasets(input_path)]
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("w", encoding="utf-8") as f:
+        for doc in documents:
+            f.write(json.dumps(doc, ensure_ascii=False) + "\n")
+    return len(documents)
+
+
+def main() -> None:
+    count = run()
+    print(f"Записано {count} документов -> {DOCUMENTS_JSONL}")
+
+
+if __name__ == "__main__":
+    main()

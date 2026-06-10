@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# Генерируемые артефакты pipeline
+data/processed/*
+data/index/*
+!data/processed/.gitkeep
+!data/index/.gitkeep
+
+# IDE
+.idea/
+.vscode/
+.DS_Store
